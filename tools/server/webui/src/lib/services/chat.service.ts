@@ -84,6 +84,8 @@ export class ChatService {
 			onTimings,
 			// Tools for function calling
 			tools,
+			chat_template_kwargs,
+			thinking_budget_tokens,
 			// Generation parameters
 			temperature,
 			max_tokens,
@@ -171,6 +173,14 @@ export class ChatService {
 			return_progress: stream ? true : undefined,
 			tools: tools && tools.length > 0 ? tools : undefined
 		};
+
+		if (chat_template_kwargs && Object.keys(chat_template_kwargs).length > 0) {
+			requestBody.chat_template_kwargs = chat_template_kwargs;
+		}
+
+		if (thinking_budget_tokens !== undefined) {
+			requestBody.thinking_budget_tokens = thinking_budget_tokens;
+		}
 
 		// Include model in request if provided (required in ROUTER mode)
 		if (options.model) {

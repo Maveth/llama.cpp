@@ -20,6 +20,8 @@ export interface SettingsChatServiceOptions {
 	stream?: boolean;
 	// Model (required in ROUTER mode, optional in MODEL mode)
 	model?: string;
+	chat_template_kwargs?: Record<string, boolean | number | string>;
+	thinking_budget_tokens?: number;
 	// System message to inject
 	systemMessage?: string;
 	// Disable reasoning parsing (use 'none' instead of 'auto')

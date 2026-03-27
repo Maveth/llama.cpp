@@ -69,6 +69,9 @@
 	let emptyFileNames = $state<string[]>([]);
 
 	let initialMessage = $state('');
+	let enableThinking = $state(chatStore.getThinkingEnabled(activeConversation()?.id ?? null));
+	let thinkingBudgetTokens = $state(chatStore.getThinkingBudgetTokens(activeConversation()?.id ?? null));
+	let currentThinkingConversationId = $state<string | null>(activeConversation()?.id ?? null);
 
 	let isEmpty = $derived(
 		showCenteredEmpty && !activeConversation() && activeMessages().length === 0 && !isLoading()
@@ -137,6 +140,24 @@
 		}
 
 		return false;
+	});
+
+	$effect(() => {
+		const nextConversationId = activeConversation()?.id ?? null;
+		if (currentThinkingConversationId !== nextConversationId) {
+			currentThinkingConversationId = nextConversationId;
+			enableThinking = chatStore.getThinkingEnabled(nextConversationId);
+			thinkingBudgetTokens = chatStore.getThinkingBudgetTokens(nextConversationId);
+			return;
+		}
+
+		if (!chatStore.hasThinkingEnabledOverride(nextConversationId)) {
+			enableThinking = chatStore.getThinkingEnabled(nextConversationId);
+		}
+
+		if (!chatStore.hasThinkingBudgetOverride(nextConversationId)) {
+			thinkingBudgetTokens = chatStore.getThinkingBudgetTokens(nextConversationId);
+		}
 	});
 
 	async function handleDeleteConfirm() {
@@ -236,7 +257,7 @@
 		autoScroll.handleScroll();
 	}
 
-	async function handleSendMessage(message: string, files?: ChatUploadedFile[]): Promise<boolean> {
+	async function handleSendMessage(message: string, files?: ChatUploadedFile[], options?: { enableThinking?: boolean; thinkingBudgetTokens?: number }): Promise<boolean> {
 		const plainFiles = files ? $state.snapshot(files) : undefined;
 		const result = plainFiles
 			? await parseFilesToMessageExtras(plainFiles, activeModelId ?? undefined)
@@ -257,7 +278,12 @@
 
 		// Enable autoscroll for user-initiated message sending
 		autoScroll.enable();
-		await chatStore.sendMessage(message, extras);
+		await chatStore.sendMessage(
+			message,
+			extras,
+			options?.enableThinking,
+			options?.thinkingBudgetTokens
+		);
 		autoScroll.scrollToBottom();
 
 		return true;
@@ -400,8 +426,12 @@
 			<div class="conversation-chat-form pointer-events-auto rounded-t-3xl pb-4">
 				<ChatScreenForm
 					disabled={hasPropsError || isEditing()}
+					bind:enableThinking
+					bind:thinkingBudgetTokens
 					{initialMessage}
 					isLoading={isCurrentConversationLoading}
+					onEnableThinkingChange={(value) => chatStore.setThinkingEnabled(value, activeConversation()?.id ?? null)}
+					onThinkingBudgetTokensChange={(value) => chatStore.setThinkingBudgetTokens(value, activeConversation()?.id ?? null)}
 					onFileRemove={handleFileRemove}
 					onFileUpload={handleFileUpload}
 					onSend={handleSendMessage}
@@ -463,8 +493,12 @@
 			<div in:fly={{ y: 10, duration: 250, delay: hasPropsError ? 0 : 300 }}>
 				<ChatScreenForm
 					disabled={hasPropsError}
+					bind:enableThinking
+					bind:thinkingBudgetTokens
 					{initialMessage}
 					isLoading={isCurrentConversationLoading}
+					onEnableThinkingChange={(value) => chatStore.setThinkingEnabled(value, activeConversation()?.id ?? null)}
+					onThinkingBudgetTokensChange={(value) => chatStore.setThinkingBudgetTokens(value, activeConversation()?.id ?? null)}
 					onFileRemove={handleFileRemove}
 					onFileUpload={handleFileUpload}
 					onSend={handleSendMessage}

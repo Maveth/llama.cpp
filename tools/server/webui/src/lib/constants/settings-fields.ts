@@ -18,6 +18,7 @@ export const NUMERIC_FIELDS = [
 	'repeat_penalty',
 	'presence_penalty',
 	'frequency_penalty',
+	'thinkingBudgetTokensDefault',
 	'dry_multiplier',
 	'dry_base',
 	'dry_allowed_length',

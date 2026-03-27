@@ -6,11 +6,15 @@
 	interface Props {
 		class?: string;
 		disabled?: boolean;
+		enableThinking?: boolean;
 		initialMessage?: string;
 		isLoading?: boolean;
+		onEnableThinkingChange?: (enabled: boolean) => void;
+		thinkingBudgetTokens?: number;
+		onThinkingBudgetTokensChange?: (tokens: number) => void;
 		onFileRemove?: (fileId: string) => void;
 		onFileUpload?: (files: File[]) => void;
-		onSend?: (message: string, files?: ChatUploadedFile[]) => Promise<boolean>;
+		onSend?: (message: string, files?: ChatUploadedFile[], options?: { enableThinking?: boolean; thinkingBudgetTokens?: number }) => Promise<boolean>;
 		onStop?: () => void;
 		onSystemPromptAdd?: (draft: { message: string; files: ChatUploadedFile[] }) => void;
 		showHelperText?: boolean;
@@ -20,8 +24,12 @@
 	let {
 		class: className,
 		disabled = false,
+		enableThinking = $bindable(true),
 		initialMessage = '',
 		isLoading = false,
+		onEnableThinkingChange,
+		thinkingBudgetTokens = $bindable(-1),
+		onThinkingBudgetTokensChange,
 		onFileRemove,
 		onFileUpload,
 		onSend,
@@ -33,6 +41,8 @@
 
 	let chatFormRef: ChatForm | undefined = $state(undefined);
 	let message = $derived(initialMessage);
+	let previousEnableThinking = $state(enableThinking);
+	let previousThinkingBudgetTokens = $state(thinkingBudgetTokens);
 	let previousIsLoading = $derived(isLoading);
 	let previousInitialMessage = $derived(initialMessage);
 
@@ -41,6 +51,20 @@
 		if (initialMessage !== previousInitialMessage) {
 			message = initialMessage;
 			previousInitialMessage = initialMessage;
+		}
+	});
+
+	$effect(() => {
+		if (enableThinking !== previousEnableThinking) {
+			onEnableThinkingChange?.(enableThinking);
+			previousEnableThinking = enableThinking;
+		}
+	});
+
+	$effect(() => {
+		if (thinkingBudgetTokens !== previousThinkingBudgetTokens) {
+			onThinkingBudgetTokensChange?.(thinkingBudgetTokens);
+			previousThinkingBudgetTokens = thinkingBudgetTokens;
 		}
 	});
 
@@ -69,7 +93,10 @@
 
 		chatFormRef?.resetTextareaHeight();
 
-		const success = await onSend?.(messageToSend, filesToSend);
+		const success = await onSend?.(messageToSend, filesToSend, {
+			enableThinking,
+			thinkingBudgetTokens
+		});
 
 		if (!success) {
 			message = messageToSend;
@@ -107,6 +134,8 @@
 		bind:this={chatFormRef}
 		bind:value={message}
 		bind:uploadedFiles
+		bind:enableThinking
+		bind:thinkingBudgetTokens
 		class={className}
 		{disabled}
 		{isLoading}

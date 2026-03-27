@@ -49,6 +49,8 @@ interface ConversationStateEntry {
 	lastAccessed: number;
 }
 
+const PENDING_THINKING_CONVERSATION_KEY = '__new__';
+
 const countOccurrences = (source: string, token: string): number =>
 	source ? source.split(token).length - 1 : 0;
 const hasUnclosedReasoningTag = (content: string): boolean =>
@@ -78,6 +80,8 @@ class ChatStore {
 		| null = null;
 	private _pendingDraftMessage = $state<string>('');
 	private _pendingDraftFiles = $state<ChatUploadedFile[]>([]);
+	private thinkingEnabledOverrides = $state<Record<string, boolean>>({});
+	private thinkingBudgetOverrides = $state<Record<string, number>>({});
 
 	private setChatLoading(convId: string, loading: boolean): void {
 		this.touchConversationState(convId);
@@ -223,6 +227,77 @@ class ChatStore {
 		this._pendingDraftMessage = '';
 		this._pendingDraftFiles = [];
 		return d;
+	}
+
+	private getThinkingConversationKey(conversationId?: string | null): string {
+		return conversationId ?? PENDING_THINKING_CONVERSATION_KEY;
+	}
+
+	getDefaultThinkingEnabled(): boolean {
+		return config().enableThinkingDefault !== false;
+	}
+
+	getDefaultThinkingBudgetTokens(): number {
+		const budget = Number(config().thinkingBudgetTokensDefault);
+		return Number.isNaN(budget) ? -1 : budget;
+	}
+
+	hasThinkingEnabledOverride(conversationId?: string | null): boolean {
+		const key = this.getThinkingConversationKey(conversationId);
+		return this.thinkingEnabledOverrides[key] !== undefined;
+	}
+
+	getThinkingEnabled(conversationId?: string | null): boolean {
+		const key = this.getThinkingConversationKey(conversationId);
+		return this.thinkingEnabledOverrides[key] ?? this.getDefaultThinkingEnabled();
+	}
+
+	setThinkingEnabled(enabled: boolean, conversationId?: string | null): void {
+		const key = this.getThinkingConversationKey(conversationId);
+		if (enabled === this.getDefaultThinkingEnabled()) {
+			delete this.thinkingEnabledOverrides[key];
+			return;
+		}
+
+		this.thinkingEnabledOverrides[key] = enabled;
+	}
+
+	hasThinkingBudgetOverride(conversationId?: string | null): boolean {
+		const key = this.getThinkingConversationKey(conversationId);
+		return this.thinkingBudgetOverrides[key] !== undefined;
+	}
+
+	getThinkingBudgetTokens(conversationId?: string | null): number {
+		const key = this.getThinkingConversationKey(conversationId);
+		return this.thinkingBudgetOverrides[key] ?? this.getDefaultThinkingBudgetTokens();
+	}
+
+	setThinkingBudgetTokens(tokens: number, conversationId?: string | null): void {
+		const key = this.getThinkingConversationKey(conversationId);
+		if (tokens === this.getDefaultThinkingBudgetTokens()) {
+			delete this.thinkingBudgetOverrides[key];
+			return;
+		}
+
+		this.thinkingBudgetOverrides[key] = tokens;
+	}
+
+	private promotePendingThinkingEnabled(conversationId: string): void {
+		const pendingEnabled = this.thinkingEnabledOverrides[PENDING_THINKING_CONVERSATION_KEY];
+		if (pendingEnabled !== undefined && this.thinkingEnabledOverrides[conversationId] === undefined) {
+			this.thinkingEnabledOverrides[conversationId] = pendingEnabled;
+		}
+
+		delete this.thinkingEnabledOverrides[PENDING_THINKING_CONVERSATION_KEY];
+	}
+
+	private promotePendingThinkingBudget(conversationId: string): void {
+		const pendingBudget = this.thinkingBudgetOverrides[PENDING_THINKING_CONVERSATION_KEY];
+		if (pendingBudget !== undefined && this.thinkingBudgetOverrides[conversationId] === undefined) {
+			this.thinkingBudgetOverrides[conversationId] = pendingBudget;
+		}
+
+		delete this.thinkingBudgetOverrides[PENDING_THINKING_CONVERSATION_KEY];
 	}
 
 	hasPendingDraft(): boolean {
@@ -465,10 +540,16 @@ class ChatStore {
 		);
 	}
 
-	async sendMessage(content: string, extras?: DatabaseMessageExtra[]): Promise<void> {
+	async sendMessage(content: string, extras?: DatabaseMessageExtra[], enableThinking?: boolean, thinkingBudgetTokens?: number): Promise<void> {
 		if (!content.trim() && (!extras || extras.length === 0)) return;
 		const activeConv = conversationsStore.activeConversation;
 		if (activeConv && this.isChatLoadingInternal(activeConv.id)) return;
+		if (enableThinking !== undefined) {
+			this.setThinkingEnabled(enableThinking, activeConv?.id ?? null);
+		}
+		if (thinkingBudgetTokens !== undefined) {
+			this.setThinkingBudgetTokens(thinkingBudgetTokens, activeConv?.id ?? null);
+		}
 
 		// Consume MCP resource attachments - converts them to extras and clears the live store
 		const resourceExtras = mcpStore.consumeResourceAttachmentsAsExtras();
@@ -481,6 +562,13 @@ class ChatStore {
 		}
 		const currentConv = conversationsStore.activeConversation;
 		if (!currentConv) return;
+		if (isNewConversation) {
+			this.promotePendingThinkingEnabled(currentConv.id);
+			this.promotePendingThinkingBudget(currentConv.id);
+		}
+		const effectiveThinking = enableThinking ?? this.getThinkingEnabled(currentConv.id);
+		const effectiveThinkingBudget =
+			thinkingBudgetTokens ?? this.getThinkingBudgetTokens(currentConv.id);
 		this.showErrorDialog(null);
 		this.setChatLoading(currentConv.id, true);
 		this.clearChatStreaming(currentConv.id);
@@ -513,7 +601,12 @@ class ChatStore {
 			conversationsStore.addMessageToActive(assistantMessage);
 			await this.streamChatCompletion(
 				conversationsStore.activeMessages.slice(0, -1),
-				assistantMessage
+				assistantMessage,
+				undefined,
+				undefined,
+				undefined,
+				effectiveThinking,
+				effectiveThinkingBudget
 			);
 		} catch (error) {
 			if (isAbortError(error)) {
@@ -542,8 +635,13 @@ class ChatStore {
 		assistantMessage: DatabaseMessage,
 		onComplete?: (content: string) => Promise<void>,
 		onError?: (error: Error) => void,
-		modelOverride?: string | null
+		modelOverride?: string | null,
+		enableThinking?: boolean,
+		thinkingBudgetTokens?: number
 	): Promise<void> {
+		const effectiveThinking = enableThinking ?? this.getThinkingEnabled(assistantMessage.convId);
+		const effectiveThinkingBudget =
+			thinkingBudgetTokens ?? this.getThinkingBudgetTokens(assistantMessage.convId);
 		let effectiveModel = modelOverride;
 
 		if (isRouterMode() && !effectiveModel) {
@@ -717,13 +815,25 @@ class ChatStore {
 			}
 		};
 		const perChatOverrides = conversationsStore.activeConversation?.mcpServerOverrides;
+		const thinkingTemplateOptions = {
+			chat_template_kwargs: { enable_thinking: effectiveThinking }
+		};
+		const thinkingBudgetOptions =
+			effectiveThinking && effectiveThinkingBudget >= 0
+				? { thinking_budget_tokens: effectiveThinkingBudget }
+				: {};
 
 		const agenticConfig = agenticStore.getConfig(config(), perChatOverrides);
 		if (agenticConfig.enabled) {
 			const agenticResult = await agenticStore.runAgenticFlow({
 				conversationId: assistantMessage.convId,
 				messages: allMessages,
-				options: { ...this.getApiOptions(), ...(effectiveModel ? { model: effectiveModel } : {}) },
+				options: {
+					...this.getApiOptions(),
+					...(effectiveModel ? { model: effectiveModel } : {}),
+					...thinkingTemplateOptions,
+					...thinkingBudgetOptions
+				},
 				callbacks: streamCallbacks,
 				signal: abortController.signal,
 				perChatOverrides
@@ -734,6 +844,8 @@ class ChatStore {
 		const completionOptions = {
 			...this.getApiOptions(),
 			...(effectiveModel ? { model: effectiveModel } : {}),
+			...thinkingTemplateOptions,
+			...thinkingBudgetOptions,
 			...streamCallbacks
 		};
 

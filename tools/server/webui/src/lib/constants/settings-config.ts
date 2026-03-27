@@ -33,6 +33,8 @@ export const SETTING_CONFIG_DEFAULT: Record<string, string | number | boolean> =
 	// make sure these default values are in sync with `common.h`
 	samplers: 'top_k;typ_p;top_p;min_p;temperature',
 	backend_sampling: false,
+	enableThinkingDefault: true,
+	thinkingBudgetTokensDefault: -1,
 	temperature: 0.8,
 	dynatemp_range: 0.0,
 	dynatemp_exponent: 1.0,
@@ -71,6 +73,10 @@ export const SETTING_CONFIG_INFO: Record<string, string> = {
 		'The order at which samplers are applied, in simplified way. Default is "top_k;typ_p;top_p;min_p;temperature": top_k->typ_p->top_p->min_p->temperature',
 	backend_sampling:
 		'Enable backend-based samplers. When enabled, supported samplers run on the accelerator backend for faster sampling.',
+	enableThinkingDefault:
+		'Default thinking behavior for new chats. The per-chat brain toggle overrides this setting once changed.',
+	thinkingBudgetTokensDefault:
+		'Default token budget for thinking in new chats. Use -1 for unlimited. The per-chat budget selector overrides this setting once changed.',
 	temperature:
 		'Controls the randomness of the generated text by affecting the probability distribution of the output tokens. Higher = more random, lower = more focused.',
 	dynatemp_range:
@@ -145,4 +151,11 @@ export const SETTINGS_COLOR_MODES_CONFIG = [
 	{ value: ColorMode.SYSTEM, label: 'System', icon: Monitor },
 	{ value: ColorMode.LIGHT, label: 'Light', icon: Sun },
 	{ value: ColorMode.DARK, label: 'Dark', icon: Moon }
+];
+
+export const THINKING_BUDGET_OPTIONS = [
+	{ value: '512', label: '512 tokens' },
+	{ value: '1024', label: '1024 tokens' },
+	{ value: '2048', label: '2048 tokens' },
+	{ value: '-1', label: 'Unlimited' }
 ];

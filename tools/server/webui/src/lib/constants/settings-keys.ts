@@ -38,6 +38,8 @@ export const SETTINGS_KEYS = {
 	MAX_TOKENS: 'max_tokens',
 	SAMPLERS: 'samplers',
 	BACKEND_SAMPLING: 'backend_sampling',
+	ENABLE_THINKING_DEFAULT: 'enableThinkingDefault',
+	THINKING_BUDGET_TOKENS_DEFAULT: 'thinkingBudgetTokensDefault',
 	// Penalties
 	REPEAT_LAST_N: 'repeat_last_n',
 	REPEAT_PENALTY: 'repeat_penalty',

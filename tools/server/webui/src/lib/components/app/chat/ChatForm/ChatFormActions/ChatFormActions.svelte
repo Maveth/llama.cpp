@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { Square } from '@lucide/svelte';
+	import { Brain } from '@lucide/svelte';
+	import { ChevronDown } from '@lucide/svelte';
 	import { Button } from '$lib/components/ui/button';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import { cn } from '$lib/components/ui/utils';
 	import {
 		ChatFormActionAttachmentsDropdown,
 		ChatFormActionAttachmentsSheet,
@@ -11,7 +15,7 @@
 		ModelsSelectorSheet
 	} from '$lib/components/app';
 	import { DialogChatSettings } from '$lib/components/app/dialogs';
-	import { SETTINGS_SECTION_TITLES } from '$lib/constants';
+	import { SETTINGS_SECTION_TITLES, THINKING_BUDGET_OPTIONS } from '$lib/constants';
 	import { mcpStore } from '$lib/stores/mcp.svelte';
 	import { FileTypeCategory } from '$lib/enums';
 	import { getFileTypeCategory } from '$lib/utils';
@@ -30,6 +34,8 @@
 		isRecording?: boolean;
 		hasText?: boolean;
 		uploadedFiles?: ChatUploadedFile[];
+		enableThinking?: boolean;
+		thinkingBudgetTokens?: number;
 		onFileUpload?: () => void;
 		onMicClick?: () => void;
 		onStop?: () => void;
@@ -46,6 +52,8 @@
 		isRecording = false,
 		hasText = false,
 		uploadedFiles = [],
+		enableThinking = $bindable(true),
+		thinkingBudgetTokens = $bindable(-1),
 		onFileUpload,
 		onMicClick,
 		onStop,
@@ -161,11 +169,20 @@
 	});
 
 	let selectorModelRef: ModelsSelector | ModelsSelectorSheet | undefined = $state(undefined);
+	let thinkingBudgetValue = $derived(String(thinkingBudgetTokens));
+	let selectedThinkingBudgetLabel = $derived.by(() => {
+		const selected = THINKING_BUDGET_OPTIONS.find((option) => Number(option.value) === thinkingBudgetTokens);
+		return selected?.label ?? `${thinkingBudgetTokens} tokens`;
+	});
 
 	let isMobile = new IsMobile();
 
 	export function openModelSelector() {
 		selectorModelRef?.open();
+	}
+
+	export function getEnableThinking() {
+		return enableThinking;
 	}
 
 	let showChatSettingsDialogWithMcpSection = $state(false);
@@ -255,6 +272,56 @@
 	{:else if shouldShowRecordButton}
 		<ChatFormActionRecord {disabled} {hasAudioModality} {isLoading} {isRecording} {onMicClick} />
 	{:else}
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			disabled={disabled || isLoading}
+			onclick={() => (enableThinking = !enableThinking)}
+			class={cn(
+				'h-8 w-8 rounded-full p-0 transition-colors',
+				enableThinking
+					? 'bg-blue-500/20 text-blue-500 hover:bg-blue-500/30'
+					: 'text-muted-foreground hover:bg-muted hover:text-foreground'
+			)}
+			title={enableThinking ? 'Thinking enabled' : 'Thinking disabled'}
+		>
+			<span class="sr-only">Toggle thinking</span>
+			<Brain class="h-4 w-4" />
+		</Button>
+
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger
+				class={cn(
+					'inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs transition-colors',
+					disabled || isLoading
+						? 'pointer-events-none opacity-50'
+						: 'border-border bg-background hover:bg-muted'
+				)}
+				disabled={disabled || isLoading}
+			>
+				<span class="sr-only">Select thinking budget</span>
+				<span>{selectedThinkingBudgetLabel}</span>
+				<ChevronDown class="h-3 w-3" />
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="end" class="w-44">
+				<DropdownMenu.Label>Thinking budget</DropdownMenu.Label>
+				<DropdownMenu.Separator />
+				<DropdownMenu.RadioGroup bind:value={thinkingBudgetValue}>
+					{#each THINKING_BUDGET_OPTIONS as option (option.value)}
+						<DropdownMenu.RadioItem
+							value={option.value}
+							onSelect={() => {
+								thinkingBudgetTokens = Number(option.value);
+							}}
+						>
+							{option.label}
+						</DropdownMenu.RadioItem>
+					{/each}
+				</DropdownMenu.RadioGroup>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+
 		<ChatFormActionSubmit
 			canSend={canSend && hasModelSelected && isSelectedModelInCache}
 			{disabled}

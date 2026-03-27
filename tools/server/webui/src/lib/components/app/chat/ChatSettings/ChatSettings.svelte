@@ -24,6 +24,7 @@
 		NUMERIC_FIELDS,
 		POSITIVE_INTEGER_FIELDS,
 		SETTINGS_COLOR_MODES_CONFIG,
+		THINKING_BUDGET_OPTIONS,
 		SETTINGS_KEYS
 	} from '$lib/constants';
 	import { setMode } from 'mode-watcher';
@@ -207,6 +208,17 @@
 					key: SETTINGS_KEYS.BACKEND_SAMPLING,
 					label: 'Backend sampling',
 					type: SettingsFieldType.CHECKBOX
+				},
+				{
+					key: SETTINGS_KEYS.ENABLE_THINKING_DEFAULT,
+					label: 'Enable thinking by default',
+					type: SettingsFieldType.CHECKBOX
+				},
+				{
+					key: SETTINGS_KEYS.THINKING_BUDGET_TOKENS_DEFAULT,
+					label: 'Default thinking budget',
+					type: SettingsFieldType.SELECT,
+					options: THINKING_BUDGET_OPTIONS
 				}
 			]
 		},

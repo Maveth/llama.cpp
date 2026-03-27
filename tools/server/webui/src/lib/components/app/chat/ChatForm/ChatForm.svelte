@@ -51,9 +51,11 @@
 		// UI State
 		class?: string;
 		disabled?: boolean;
+		enableThinking?: boolean;
 		isLoading?: boolean;
 		placeholder?: string;
 		showMcpPromptButton?: boolean;
+		thinkingBudgetTokens?: number;
 
 		// Event Handlers
 		onAttachmentRemove?: (index: number) => void;
@@ -70,9 +72,11 @@
 		attachments = [],
 		class: className = '',
 		disabled = false,
+		enableThinking = $bindable(true),
 		isLoading = false,
 		placeholder = 'Type a message...',
 		showMcpPromptButton = false,
+		thinkingBudgetTokens = $bindable(-1),
 		uploadedFiles = $bindable([]),
 		value = $bindable(''),
 		onAttachmentRemove,
@@ -625,6 +629,8 @@
 				{isLoading}
 				{isRecording}
 				{uploadedFiles}
+				bind:enableThinking
+				bind:thinkingBudgetTokens
 				onFileUpload={handleFileUpload}
 				onMicClick={handleMicClick}
 				{onStop}

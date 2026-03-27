@@ -138,16 +138,16 @@
 		{:else if field.type === SettingsFieldType.SELECT}
 			{@const selectedOption = field.options?.find(
 				(opt: { value: string; label: string; icon?: Component }) =>
-					opt.value === localConfig[field.key]
+					String(opt.value) === String(localConfig[field.key] ?? '')
 			)}
 			{@const paramInfo = getParameterSourceInfo(field.key)}
-			{@const currentValue = localConfig[field.key]}
+			{@const currentValue = String(localConfig[field.key] ?? '')}
 			{@const propsDefault = paramInfo?.serverDefault}
 			{@const isCustomRealTime = (() => {
 				if (!paramInfo || propsDefault === undefined) return false;
 
 				// For select fields, do direct comparison (no rounding needed)
-				return currentValue !== propsDefault;
+				return currentValue !== String(propsDefault);
 			})()}
 
 			<div class="flex items-center gap-2">
